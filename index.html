@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XAUUSD &amp; EURUSD AI Trade Desk</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --card: #121821;
+      --card-2: #17202c;
+      --border: #243142;
+      --text: #e6edf3;
+      --muted: #8b9bb0;
+      --green: #16c784;
+      --red: #ea3943;
+      --amber: #f59e0b;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px;
+    }
+    .container { max-width: 920px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; gap: 12px; margin-bottom: 16px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.35rem; font-weight: 700; }
+    .subtitle { font-size: 0.85rem; color: var(--muted); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      background: var(--card-2); border: 1px solid var(--border);
+    }
+    .badge.live { color: var(--green); border-color: rgba(22,199,132,0.4); }
+    .badge.stale { color: var(--amber); border-color: rgba(245,158,11,0.4); }
+    .badge.off { color: var(--red); border-color: rgba(234,57,67,0.4); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px;
+    }
+    button {
+      background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.88rem;
+    }
+    button.active, button.primary {
+      background: #1d4ed8; border-color: #2563eb; color: #fff;
+    }
+    button:hover { opacity: 0.92; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px;
+    }
+    .card h2 {
+      font-size: 0.92rem; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--muted); margin-bottom: 10px;
+    }
+    .price-big { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .meta { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 8px 0 4px; }
+    input, select, textarea {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.9rem;
+    }
+    textarea { min-height: 68px; resize: vertical; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-line {
+      display: flex; justify-content: space-between; padding: 6px 0;
+      border-bottom: 1px solid rgba(36,49,66,0.6); font-size: 0.9rem;
+    }
+    .stat-line:last-child { border-bottom: none; }
+    pre {
+      background: #080b0f; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; overflow-x: auto; font-size: 0.8rem; color: #a5d6ff;
+      max-height: 360px;
+    }
+    .warn {
+      margin-top: 12px; font-size: 0.78rem; color: var(--amber);
+      background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.25);
+      padding: 10px; border-radius: 8px;
+    }
+    footer {
+      margin-top: 18px; text-align: center; font-size: 0.78rem; color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>XAUUSD &amp; EURUSD Trade Desk</h1>
+        <div class="subtitle">Live Twelve Data quote gate, ATR lot-size calculator &amp; Gemini JSON payload builder</div>
+      </div>
+      <span id="statusBadge" class="badge off"><span class="dot"></span>Disconnected</span>
+    </header>
+
+    <div class="controls">
+      <button id="btnXAU" class="active" onclick="selectAsset('XAU/USD')">XAU/USD (Gold)</button>
+      <button id="btnEUR" onclick="selectAsset('EUR/USD')">EUR/USD (Euro)</button>
+      <button class="primary" onclick="fetchLiveQuote()">Fetch Live Quote</button>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Market Snapshot</h2>
+        <div class="price-big" id="livePrice">--</div>
+        <div class="meta" id="liveMeta">No live quote loaded yet. Enter your Twelve Data key below to connect.</div>
+        <label for="apiKey">Twelve Data API Key (stored only in your browser session)</label>
+        <input id="apiKey" type="password" placeholder="Paste your Twelve Data API key" />
+        <label for="spreadPoints">Current Spread (points / pips)</label>
+        <input id="spreadPoints" type="number" step="0.1" value="28" oninput="updatePayload()" />
+        <div class="warn">
+          Security note: Never commit real API keys to a public GitHub repo. Keep keys in your own browser or a backend proxy.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>MT5 Demo Risk &amp; Lot Calculator</h2>
+        <div class="row-2">
+          <div>
+            <label for="balance">Account Balance ($)</label>
+            <input id="balance" type="number" value="10000" oninput="calcLots()" />
+          </div>
+          <div>
+            <label for="riskPct">Risk %</label>
+            <input id="riskPct" type="number" step="0.1" value="0.5" oninput="calcLots()" />
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label for="atrVal">H1 ATR (14)</label>
+            <input id="atrVal" type="number" step="0.0001" value="14.0" oninput="calcLots()" />
+          </div>
+          <div>
+            <label for="atrMult">SL Multiplier (&times; ATR)</label>
+            <input id="atrMult" type="number" step="0.1" value="1.5" oninput="calcLots()" />
+          </div>
+        </div>
+        <div style="margin-top: 10px;">
+          <div class="stat-line"><span>Risk Amount</span><strong id="outRisk">$50.00</strong></div>
+          <div class="stat-line"><span>SL Distance</span><strong id="outSlDist">21.00</strong></div>
+          <div class="stat-line"><span>Safe Lot Size (rounded down)</span><strong id="outLots">0.02 lots</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 14px;">
+      <h2>Multi-Pillar Context (Technical / Fundamental / News / Crypto)</h2>
+      <div class="grid" style="margin-bottom: 0;">
+        <div>
+          <label for="session">Trading Session</label>
+          <select id="session" onchange="updatePayload()">
+            <option>London/NY overlap</option>
+            <option>London session</option>
+            <option>New York session</option>
+            <option>Asian session</option>
+          </select>
+          <label for="newsFlag">High-impact USD/EUR news within 60m?</label>
+          <select id="newsFlag" onchange="updatePayload()">
+            <option value="false">No (Clear)</option>
+            <option value="true">Yes (BLACKOUT -> NO_TRADE)</option>
+          </select>
+        </div>
+        <div>
+          <label for="macroNotes">Fundamental &amp; News Notes</label>
+          <textarea id="macroNotes" oninput="updatePayload()" placeholder="DXY, US 10Y yields, ECB/Fed tone, CPI/NFP..."></textarea>
+        </div>
+        <div>
+          <label for="cryptoNotes">Crypto Decisions &amp; Spillover</label>
+          <textarea id="cryptoNotes" oninput="updatePayload()" placeholder="BTC trend, USDT/USDC inflows, ETF/SEC headlines..."></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h2 style="margin:0;">Structured Payload for Google AI Studio</h2>
+        <button onclick="copyPayload()">Copy JSON</button>
+      </div>
+      <pre id="payloadOut"></pre>
+    </div>
+
+    <footer>
+      Demo &amp; educational analysis dashboard only — not financial advice. Always verify quotes against your MT5 demo terminal.
+    </footer>
+  </div>
+
+  <script>
+    let currentAsset = "XAU/USD";
+    let lastQuote = null;
+    let lastTimestamp = null;
+
+    function selectAsset(asset) {
+      currentAsset = asset;
+      document.getElementById("btnXAU").classList.toggle("active", asset === "XAU/USD");
+      document.getElementById("btnEUR").classList.toggle("active", asset === "EUR/USD");
+      if (asset === "XAU/USD") {
+        document.getElementById("atrVal").value = "14.0";
+        document.getElementById("spreadPoints").value = "28";
+      } else {
+        document.getElementById("atrVal").value = "0.0021";
+        document.getElementById("spreadPoints").value = "1.2";
+      }
+      lastQuote = null;
+      lastTimestamp = null;
+      setBadge("off", "Disconnected");
+      document.getElementById("livePrice").textContent = "--";
+      document.getElementById("liveMeta").textContent = "Switched asset. Fetch live quote to refresh.";
+      calcLots();
+      updatePayload();
+    }
+
+    function setBadge(state, text) {
+      const el = document.getElementById("statusBadge");
+      el.className = "badge " + state;
+      el.innerHTML = `<span class="dot"></span>${text}`;
+    }
+
+    async function fetchLiveQuote() {
+      const key = document.getElementById("apiKey").value.trim();
+      if (!key) {
+        setBadge("off", "API Key Required");
+        document.getElementById("liveMeta").textContent = "Paste your Twelve Data API key above first.";
+        return;
+      }
+      setBadge("stale", "Fetching...");
+      try {
+        const url = `https://api.twelvedata.com/quote?symbol=${encodeURIComponent(currentAsset)}&apikey=${encodeURIComponent(key)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.status === "error" || !data.close) {
+          throw new Error(data.message || "Invalid response from provider");
+        }
+        const decimals = currentAsset === "XAU/USD" ? 2 : 5;
+        lastQuote = Number(data.close);
+        lastTimestamp = new Date().toISOString();
+        document.getElementById("livePrice").textContent = lastQuote.toFixed(decimals);
+        document.getElementById("liveMeta").textContent = `Twelve Data • ${currentAsset} • Updated ${new Date().toLocaleTimeString()}`;
+        setBadge("live", "Live (Fresh)");
+        updatePayload();
+      } catch (err) {
+        setBadge("off", "Error / Disconnected");
+        document.getElementById("liveMeta").textContent = err.message;
+      }
+    }
+
+    function calcLots() {
+      const balance = parseFloat(document.getElementById("balance").value) || 0;
+      const riskPct = parseFloat(document.getElementById("riskPct").value) || 0;
+      const atr = parseFloat(document.getElementById("atrVal").value) || 0;
+      const mult = parseFloat(document.getElementById("atrMult").value) || 1.5;
+
+      const riskUsd = balance * (riskPct / 100);
+      const slDist = atr * mult;
+      const contractSize = currentAsset === "XAU/USD" ? 100 : 100000;
+      const rawLots = slDist > 0 ? riskUsd / (slDist * contractSize) : 0;
+      const safeLots = Math.floor(rawLots * 100) / 100;
+
+      const decimals = currentAsset === "XAU/USD" ? 2 : 5;
+      document.getElementById("outRisk").textContent = `$${riskUsd.toFixed(2)}`;
+      document.getElementById("outSlDist").textContent = slDist.toFixed(decimals);
+      document.getElementById("outLots").textContent = `${safeLots.toFixed(2)} lots`;
+      updatePayload();
+    }
+
+    function updatePayload() {
+      const payload = {
+        symbol: currentAsset.replace("/", ""),
+        live_price: lastQuote,
+        iso_timestamp: lastTimestamp,
+        session: document.getElementById("session").value,
+        spread_points: parseFloat(document.getElementById("spreadPoints").value) || 0,
+        high_impact_news_within_60m: document.getElementById("newsFlag").value === "true",
+        atr_14_h1: parseFloat(document.getElementById("atrVal").value) || 0,
+        account_balance: parseFloat(document.getElementById("balance").value) || 0,
+        account_risk_cap_pct: parseFloat(document.getElementById("riskPct").value) || 0.5,
+        macro_notes: document.getElementById("macroNotes").value.trim(),
+        crypto_notes: document.getElementById("cryptoNotes").value.trim()
+      };
+      document.getElementById("payloadOut").textContent = JSON.stringify(payload, null, 2);
+    }
+
+    function copyPayload() {
+      navigator.clipboard.writeText(document.getElementById("payloadOut").textContent);
+      alert("JSON payload copied! Paste it into Google AI Studio with your chart screenshots.");
+    }
+
+    calcLots();
+    updatePayload();
+  </script>
+</body>
+</html>
